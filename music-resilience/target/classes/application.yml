@@ -1,0 +1,70 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: music-resilience
+
+# =============================================
+# RESILIENCE4J CONFIGURATION
+# =============================================
+resilience4j:
+
+  # CIRCUIT BREAKER
+  circuitbreaker:
+    configs:
+      default:
+        register-health-indicator: true
+        sliding-window-size: 5
+        minimum-number-of-calls: 3
+        permitted-number-of-calls-in-half-open-state: 2
+        automatic-transition-from-open-to-half-open-enabled: true
+        wait-duration-in-open-state: 5s
+        failure-rate-threshold: 50
+        event-consumer-buffer-size: 10
+        record-exceptions:
+          - java.lang.RuntimeException
+          - java.io.IOException
+          - java.util.concurrent.TimeoutException
+    instances:
+      lyrics-service:
+        base-config: default
+      recommendations-service:
+        base-config: default
+        failure-rate-threshold: 60
+        wait-duration-in-open-state: 10s
+
+  # BULKHEAD (Semaphore)
+  bulkhead:
+    configs:
+      default:
+        max-concurrent-calls: 3
+        max-wait-duration: 10ms
+    instances:
+      playlist-processing:
+        base-config: default
+      notification-service:
+        max-concurrent-calls: 5
+        max-wait-duration: 20ms
+
+  # THREAD POOL BULKHEAD
+  thread-pool-bulkhead:
+    instances:
+      heavy-audio-processing:
+        max-thread-pool-size: 3
+        core-thread-pool-size: 2
+        queue-capacity: 5
+        keep-alive-duration: 20ms
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,circuitbreakers,circuitbreakerevents,bulkheads
+  endpoint:
+    health:
+      show-details: always
+  health:
+    circuitbreakers:
+      enabled: true
